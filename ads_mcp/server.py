@@ -43,6 +43,10 @@ TOOLS = [
     ("google_ads_set_campaign_budget", google_ads.set_campaign_budget, WRITE),
     ("google_ads_set_ad_group_cpc_bid", google_ads.set_ad_group_cpc_bid, WRITE),
     ("google_ads_add_negative_keywords", google_ads.add_negative_keywords, WRITE),
+    ("google_ads_create_search_campaign", google_ads.create_search_campaign, WRITE),
+    ("google_ads_create_ad_group", google_ads.create_ad_group, WRITE),
+    ("google_ads_add_keywords", google_ads.add_keywords, WRITE),
+    ("google_ads_create_responsive_search_ad", google_ads.create_responsive_search_ad, WRITE),
     # Google Analytics 4
     ("ga4_list_properties", ga4.list_properties, READ),
     ("ga4_run_report", ga4.run_report, READ),
