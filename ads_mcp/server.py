@@ -6,7 +6,10 @@
 
 import argparse
 import functools
+import copy
 import hmac
+import logging
+import re
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
@@ -112,6 +115,27 @@ class ApiKeyMiddleware:
         await self.app(scope, receive, send)
 
 
+class RedactKeyFilter(logging.Filter):
+    """Masks `?key=<secret>` in uvicorn access-log lines so MCP_API_KEY never reaches the logs."""
+
+    _pattern = re.compile(r"([?&]key=)[^&\s\"]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._pattern.sub(r"[REDACTED]", a) if isinstance(a, str) else a for a in record.args)
+        if isinstance(record.msg, str):
+            record.msg = self._pattern.sub(r"[REDACTED]", record.msg)
+        return True
+
+
+def _log_config() -> dict:
+    config = copy.deepcopy(uvicorn.config.LOGGING_CONFIG)
+    config.setdefault("filters", {})["redact_key"] = {"()": RedactKeyFilter}
+    for handler in config["handlers"].values():
+        handler.setdefault("filters", []).append("redact_key")
+    return config
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Social MCP: ads & analytics MCP server")
     parser.add_argument("--transport", choices=["stdio", "http"], default="stdio")
@@ -131,7 +155,8 @@ def main() -> None:
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
         host=settings.host,
     )
-    uvicorn.run(ApiKeyMiddleware(app, settings.mcp_api_key), host=settings.host, port=settings.port, proxy_headers=True)
+    uvicorn.run(ApiKeyMiddleware(app, settings.mcp_api_key), host=settings.host, port=settings.port, proxy_headers=True,
+                log_config=_log_config())
 
 
 if __name__ == "__main__":
